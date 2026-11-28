@@ -34,7 +34,8 @@
     "data/",
     "README.md",
     "LICENSE",
-    ".env.example"
+    ".env.example",
+    "docs/runtime.md"
   ],
   "scripts": {
     "start": "node src/cli.js mcp",

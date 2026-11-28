@@ -1,47 +1,77 @@
 name: Release
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Increment for the selected source commit (existing assignments are reused)
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 permissions:
   contents: read
 concurrency:
   group: npm-release
+  queue: max
   cancel-in-progress: false
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      sources: ${{ steps.plan.outputs.sources }}
+      has_sources: ${{ steps.plan.outputs.has_sources }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - id: plan
+        run: node scripts/release-queue.js plan
+        env:
+          GH_TOKEN: ${{ github.token }}
   check:
+    needs: plan
+    if: needs.plan.outputs.has_sources == 'true'
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run check
+      - run: node scripts/release-queue.js check
+        env:
+          RELEASE_SOURCES: ${{ needs.plan.outputs.sources }}
   publish:
-    needs: check
+    needs: [plan, check]
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - run: npm ci --ignore-scripts
-      - name: Prepare checked archive
-        id: pack
-        run: node scripts/release-package.js prepare
-      - name: Publish npm package
-        if: steps.pack.outputs.publish == 'true'
-        run: npm publish "${{ steps.pack.outputs.archive }}" --ignore-scripts --access public --tag latest --provenance
-      - name: Create GitHub Release
+      - run: node scripts/release-queue.js publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          RELEASE_SOURCES: ${{ needs.plan.outputs.sources }}
+          RELEASE_BUMP: ${{ inputs.bump || 'patch' }}

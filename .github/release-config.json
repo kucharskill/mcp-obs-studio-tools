@@ -1,0 +1,7 @@
+{
+  "branch": "main",
+  "baseline": "c1c8e3fa043662edef92859a22894556695fe19d",
+  "channel": "latest",
+  "packageName": "mcp-obs-studio-tools",
+  "repository": "kucharskill/mcp-obs-studio-tools"
+}
