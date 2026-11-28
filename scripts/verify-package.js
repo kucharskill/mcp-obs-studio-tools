@@ -5,7 +5,7 @@ import dotenv from 'dotenv';
 
 const file = process.argv[2];
 if (!file) throw new Error('Usage: npm run package:verify -- <archive.tgz>');
-const allowed = /^(?:package\/(?:package\.json|README\.md|LICENSE|\.env\.example)|package\/docs\/runtime\.md|package\/src\/[\w/-]+\.js|package\/data\/(?:protocol\.json|OBS-WEBSOCKET-LICENSE))$/;
+const allowed = /^(?:package\/(?:package\.json|README\.md|LICENSE|\.env\.example)|package\/docs\/(?:runtime|configuration)\.md|package\/src\/[\w/-]+\.js|package\/data\/(?:protocol\.json|OBS-WEBSOCKET-LICENSE))$/;
 const localEnv = dotenv.parse(await readFile(new URL('../.env', import.meta.url), 'utf8').catch(() => ''));
 const secrets = Object.entries(localEnv).filter(([key, value]) => /password|token|secret/i.test(key) && value.length >= 8).map(([, value]) => value);
 /** @type {string[]} */

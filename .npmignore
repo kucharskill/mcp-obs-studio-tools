@@ -1,0 +1,5 @@
+.local/
+AGENTS.md
+.env
+.tmp/
+artifacts/

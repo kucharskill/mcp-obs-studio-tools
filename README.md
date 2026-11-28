@@ -91,24 +91,20 @@ Outputs include JSON status/results, PNG screenshots and recording file paths. R
 
 With an npx setup, a newly started worker resolves the published `latest` version after the previous worker becomes idle and exits. Restart the MCP connection to update the wrapper itself. Direct Node.js and installed-binary launches use their local installation. OBS continues running when a worker exits.
 
-Startup diagnostics store the original wrapper environment locally and can include credentials. See the [runtime reference](docs/runtime.md) for storage, diagnostic settings and advanced options.
+Startup diagnostics store the original wrapper environment locally and can include credentials. See the [advanced configuration](docs/configuration.md) for storage, diagnostic settings and advanced options.
 
-## Local CLI and development
+## Command-line use
 
 ```sh
-npm ci
-node src/cli.js mcp --env-file /absolute/path/obs.env
-node src/cli.js --tool-manifest
-node src/cli.js --version
+npx -y --prefer-online mcp-obs-studio-tools@latest --tool-manifest
+npx -y --prefer-online mcp-obs-studio-tools@latest --version
 ```
 
 A single tool call accepts JSON on stdin:
 
 ```sh
-echo '{"name":"GetVersion"}' | node src/cli.js --execute-tool obs_commands
+echo '{"name":"GetVersion"}' | npx -y --prefer-online mcp-obs-studio-tools@latest --execute-tool obs_commands
 ```
-
-JavaScript ESM with JSDoc. Run `npm run check` for type checking and tests, `npm run catalog:update` to refresh the command catalog, and `npm outdated` to review dependencies. Dependabot checks npm dependencies weekly. CI checks Windows and Linux.
 
 ## License
 
