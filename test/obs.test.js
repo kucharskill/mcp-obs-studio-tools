@@ -11,7 +11,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { createHash } from 'node:crypto';
 import dotenv from 'dotenv';
 
-test('real OBS client: handshake, recording, history, screenshot, errors, disconnects and stdio adapter', async () => {
+test('real OBS client: handshake, recording, history, screenshot, errors, disconnects and direct stdio MCP', async () => {
   const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
   await once(server, 'listening');
   const root = await tempDir('obs-api-test-');
@@ -21,8 +21,9 @@ test('real OBS client: handshake, recording, history, screenshot, errors, discon
   process.env.OBS_TIMEOUT_MS = '1000';
   process.env.OBS_PASSWORD = '';
   process.env.OBS_ENV_FILE = join(root, '.env');
-  await writeFile(process.env.OBS_ENV_FILE, `# Wrapper and worker configuration\nOBS_URL=${process.env.OBS_URL}\nOBS_PASSWORD=\nOBS_STATE_DIR='${root}'\n`);
+  await writeFile(process.env.OBS_ENV_FILE, `# OBS connection configuration\nOBS_URL=${process.env.OBS_URL}\nOBS_PASSWORD=\nOBS_STATE_DIR='${root}'\n`);
   let requireAuth = false, stall = false;
+  let protocolRequests = 0;
   let active = false, connections = 0, openedConnections = 0, requests = [], programScene = 'Test scene';
   server.on('connection', socket => {
     connections++;
@@ -37,6 +38,7 @@ test('real OBS client: handshake, recording, history, screenshot, errors, discon
         socket.send(JSON.stringify({ op: 2, d: { negotiatedRpcVersion: 1 } })); return;
       }
       if (message.op !== 6) return;
+      protocolRequests++;
       if (stall) return;
       const { requestType, requestId } = message.d;
       requests.push(requestType);
@@ -122,9 +124,9 @@ test('real OBS client: handshake, recording, history, screenshot, errors, discon
     const sequence = await call('obs_execute', { requests: [{ requestType: 'StopRecord' }, { requestType: 'StartRecord' }] });
     assert.equal(sequence.isError, true); assert.equal(active, false);
 
-    const childEnv = { ...process.env, OBS_MCP_RUNNER: 'local' };
+    const childEnv = { ...process.env };
     delete childEnv.OBS_URL; delete childEnv.OBS_ENV_FILE; delete childEnv.OBS_STATE_DIR;
-    const transport = new StdioClientTransport({ command: process.execPath, args: ['src/cli.js', 'mcp', '-env_file', join(root, '.env')], env: childEnv, stderr: 'pipe' });
+    const transport = new StdioClientTransport({ command: process.execPath, args: ['src/index.js', 'mcp', '-env_file', join(root, '.env')], env: childEnv, stderr: 'pipe' });
     const client = new Client({ name: 'test', version: '1' });
     try {
       await client.connect(transport);
@@ -137,6 +139,18 @@ test('real OBS client: handshake, recording, history, screenshot, errors, discon
       assert.equal((await client.callTool({ name: 'obs_auth', arguments: {} })).isError, undefined);
       const catalog = await client.callTool({ name: 'obs_commands', arguments: { name: 'StopRecord' } });
       assert.equal(JSON.parse(catalog.content[0].text).command.requestType, 'StopRecord');
+      stall = true;
+      const beforeCancel = protocolRequests;
+      const controller = new AbortController();
+      const cancelled = client.callTool({ name: 'obs_execute', arguments: { requests: [{ requestType: 'GetVersion' }] } }, { signal: controller.signal });
+      const rejected = assert.rejects(cancelled);
+      const deadline = Date.now() + 3000;
+      while (protocolRequests === beforeCancel && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+      assert.equal(protocolRequests, beforeCancel + 1);
+      controller.abort(); await rejected;
+      stall = false;
+      assert.ok(!(await client.callTool({ name: 'obs_commands', arguments: { name: 'GetVersion' } })).isError);
+      assert.equal(protocolRequests, beforeCancel + 1);
     } finally { await client.close(); }
     await new Promise(resolve => setTimeout(resolve, 30));
     assert.equal(connections, 0);

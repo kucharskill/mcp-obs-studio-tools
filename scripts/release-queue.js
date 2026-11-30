@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
 import spawn from 'cross-spawn';
 import { incrementVersion, pendingSources, releaseState } from './release-policy.js';
+import { checkMcp } from './check-mcp.js';
 
 const root = process.cwd();
 const config = JSON.parse(readFileSync('.github/release-config.json', 'utf8'));
@@ -61,8 +62,8 @@ async function waitForLatest(name, version) {
     const response = await fetch(`https://registry.npmjs.org/-/package/${encodeURIComponent(name)}/dist-tags?verify=${Date.now()}`);
     if (response.ok && (await response.json()).latest === version) {
       try {
-        const actual = run('npx', ['-y', '--prefer-online', `${name}@latest`, '--version'], { capture: true });
-        if (actual === version) return;
+        await checkMcp('npx', ['-y', '--prefer-online', `${name}@latest`], { version });
+        return;
       } catch { /* Registry metadata and tarball availability may propagate separately. */ }
     }
     await delay(10000);

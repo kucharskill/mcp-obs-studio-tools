@@ -8,7 +8,7 @@ import { z } from 'zod';
 /** @param {NodeJS.ProcessEnv} [env] */
 export function envFilePath(env = process.env) { return resolve(env.OBS_ENV_FILE ?? '.env'); }
 
-/** Parse the environment-file option before creating the wrapper or loading configuration.
+/** Parse the environment-file option before starting MCP or loading configuration.
  * @param {string[]} args @param {NodeJS.ProcessEnv} [env]
  */
 export function applyEnvFileOption(args, env = process.env) {
@@ -24,7 +24,7 @@ export function applyEnvFileOption(args, env = process.env) {
 }
 
 /** Persist an executable discovered on this machine, preserving existing dotenv content.
- * dotenv owns parsing; writes are atomic and guarded across worker processes.
+ * dotenv owns parsing; writes are atomic and guarded across concurrent processes.
  * @param {string} executable @param {NodeJS.ProcessEnv} [env]
  */
 export async function saveExecutable(executable, env = process.env) {
@@ -71,13 +71,6 @@ export function config() {
   if (!['ws:', 'wss:'].includes(url.protocol) || url.username || url.password) throw new Error('OBS_URL must be a ws:// or wss:// URL without embedded credentials.');
   const timeout = z.coerce.number().int().min(100).max(120000).parse(env.OBS_TIMEOUT_MS ?? 15000);
   return { url: url.href, password: env.OBS_PASSWORD || undefined, executable: env.OBS_EXECUTABLE, stateDir: env.OBS_STATE_DIR, timeout };
-}
-
-/** Worker-owned retention windows, independent of client response deadlines. */
-export function workerRetention() {
-  const env = loadEnvironment();
-  const duration = z.coerce.number().int().min(20).max(86400000);
-  return { callMs: duration.parse(env.OBS_WORKER_IDLE_MS ?? 1800000), discoveryMs: duration.parse(env.OBS_WORKER_DISCOVERY_IDLE_MS ?? 60000) };
 }
 
 /** Apply and persist only supplied connection settings. Configuration merging is shared by callers.

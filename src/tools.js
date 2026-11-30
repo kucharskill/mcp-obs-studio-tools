@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { serverInfo } from './package.js';
 import { auth, status, record, screenshot, execute, errorMessage, scenes, setScene } from './obs.js';
 import { findCommands, commandIndex } from './catalog.js';
 import { launch } from './launch.js';
@@ -21,8 +20,8 @@ const definitions = {
   obs_execute: { description: 'Execute one command or a serial sequence from obs_commands. Validate all commands first. Sequences are not atomic and have no rollback. Never automatically retry a failed operation: check status first.', schema: z.strictObject({ requests: z.array(request).min(1).max(100), haltOnFailure: z.boolean().default(true) }) },
 };
 
-export function manifest() {
-  return { protocol: 1, serverInfo, tools: Object.entries(definitions).map(([name, value]) => ({ name, description: value.description, inputSchema: /** @type {import('@modelcontextprotocol/server').Tool['inputSchema']} */ (z.toJSONSchema(value.schema, { target: 'draft-7' })) })) };
+export function listTools() {
+  return { tools: Object.entries(definitions).map(([name, value]) => ({ name, description: value.description, inputSchema: /** @type {import('@modelcontextprotocol/server').Tool['inputSchema']} */ (z.toJSONSchema(value.schema, { target: 'draft-7' })) })) };
 }
 
 /** @param {unknown} value @returns {import('@modelcontextprotocol/server').CallToolResult} */

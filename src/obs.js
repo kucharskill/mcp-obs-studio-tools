@@ -33,7 +33,7 @@ export async function withObs(action, signal, settings = config()) {
   const obs = new OBSWebSocket();
   // The library leaves pending call() promises unresolved on socket closure.
   // Settle our request wrappers on disconnect while still awaiting actual local
-  // application cleanup below, rather than releasing worker activity on timeout.
+  // application cleanup below, including cancellation and timeouts.
   const disconnected = new Promise((_, reject) => {
     obs.once('ConnectionClosed', () => reject(new Error('OBS WebSocket disconnected; the request may already have taken effect. Check status before retrying.')));
   });
@@ -82,7 +82,7 @@ export async function auth(options = {}, signal) {
   return status(signal, settings);
 }
 
-/** Unified status used directly by MCP/CLI and composed by authentication.
+/** Unified status used directly by MCP and composed by authentication.
  * @param {AbortSignal} [signal] @param {ReturnType<typeof config>} [settings]
  */
 export async function status(signal, settings = config()) {

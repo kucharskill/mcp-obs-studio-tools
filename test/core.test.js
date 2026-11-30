@@ -3,10 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rm, mkdir, writeFile, readFile, utimes, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runnerMode, createRunner } from '../src/runner.js';
 import { findCommands, validateCommand } from '../src/catalog.js';
 import { rememberRecording, lastRecording } from '../src/history.js';
-import spawn from 'cross-spawn';
 import { launch, findExecutable } from '../src/launch.js';
 import { findObsProcesses } from '../src/processes.js';
 import { applyEnvFileOption, saveExecutable } from '../src/config.js';
@@ -27,7 +25,7 @@ test('env-file aliases resolve paths and persist discovered executables without 
     const env = {};
     assert.deepEqual(applyEnvFileOption(['mcp', '-env_file', path], env), ['mcp']);
     assert.equal(env.OBS_ENV_FILE, path);
-    assert.deepEqual(applyEnvFileOption([`--env-file=${path}`, '--version'], env), ['--version']);
+    assert.deepEqual(applyEnvFileOption([`--env-file=${path}`], env), []);
     assert.throws(() => applyEnvFileOption(['--env-file'], {}));
     const original = '# preserve this comment\r\nOBS_PASSWORD="multiline\nsecret"\r\nOBS_EXECUTABLE=old-path\r\n';
     await writeFile(path, original);
@@ -80,13 +78,6 @@ test('unusable process paths fall back to validated PATH candidates, reporting p
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('actual npx execution metadata selects latest mode without a network lookup', () => {
-  const env = { ...process.env };
-  delete env.OBS_MCP_RUNNER;
-  const result = spawn.sync('npx', ['--offline', '-c', 'node test/runner-probe.js'], { encoding: 'utf8', env, windowsHide: true, timeout: 15000 });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(JSON.parse(result.stdout.trim()).mode, 'latest');
-});
 
 test('launch spawns an executable without requiring WebSocket or invoking a shell', async () => {
   const result = await launch({ executable: process.execPath, args: ['--eval', 'process.exit(0)'] });
@@ -95,27 +86,7 @@ test('launch spawns an executable without requiring WebSocket or invoking a shel
   await assert.rejects(launch({ executable: 'relative-obs.exe' }), /absolute/);
 });
 
-test('runner detects npm exec, direct execution and npm scripts, with explicit override', () => {
-  assert.equal(runnerMode({}), 'local');
-  assert.equal(runnerMode({ npm_command: 'exec', npm_lifecycle_event: 'npx' }), 'latest');
-  assert.equal(runnerMode({ npm_command: 'run-script', npm_lifecycle_event: 'start' }), 'local');
-  assert.equal(runnerMode({ npm_command: 'exec', npm_lifecycle_event: 'start' }), 'local');
-  assert.equal(runnerMode({ OBS_MCP_RUNNER: 'local', npm_command: 'exec', npm_lifecycle_event: 'npx' }), 'local');
-  assert.equal(runnerMode({ OBS_MCP_RUNNER: 'latest' }), 'latest');
-  assert.throws(() => runnerMode({ OBS_MCP_RUNNER: 'invalid' }));
-});
 
-test('installed local CLI produces manifest and executes a tool through a child process', async () => {
-  const run = createRunner('not-published-do-not-fetch', { ...process.env, OBS_MCP_RUNNER: 'local' });
-  try {
-  const manifest = await run(['--tool-manifest']);
-  assert.equal(manifest.tools.length, 11);
-  const result = await run(['--execute-tool', 'obs_commands'], { name: 'StartRecord' });
-  assert.equal(JSON.parse(result.content[0].text).command.requestType, 'StartRecord');
-  const invalid = await run(['--execute-tool', 'obs_execute'], { requests: [{ requestType: 'StartRecord', requestData: { invalid: true } }] });
-  assert.equal(invalid.isError, true);
-  } finally { await run.close(); }
-});
 
 test('catalog searches and validates full sequences before connecting', () => {
   assert.ok(findCommands({ query: 'record', limit: 50 }).total > 5);

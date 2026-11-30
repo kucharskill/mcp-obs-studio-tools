@@ -9,7 +9,7 @@ Requires Node.js 24.12+ with npm and OBS Studio 28+ with its WebSocket server en
 ## MCP setup
 
 ```sh
-npx -y --prefer-online mcp-obs-studio-tools@latest mcp
+npx -y --prefer-online mcp-obs-studio-tools@latest
 ```
 
 ```json
@@ -17,7 +17,7 @@ npx -y --prefer-online mcp-obs-studio-tools@latest mcp
   "mcpServers": {
     "obs": {
       "command": "npx",
-      "args": ["-y", "--prefer-online", "mcp-obs-studio-tools@latest", "mcp"],
+      "args": ["-y", "--prefer-online", "mcp-obs-studio-tools@latest"],
       "env": {
         "OBS_ENV_FILE": "/absolute/path/obs.env"
       }
@@ -87,24 +87,9 @@ Connection precedence: current `obs_auth` arguments, process environment, select
 
 Outputs include JSON status/results, PNG screenshots and recording file paths. Recent recording dates use ISO 8601 UTC: observed stops are marked `completedAt`; local recording-directory discovery uses `modifiedAt`. Audio track assignments describe source routing; recording settings select the output tracks. Enabled scene items describe visibility settings, while audio activity and media playback have their own states.
 
-## Updates and diagnostics
+## Updates
 
-With an npx setup, a newly started worker resolves the published `latest` version after the previous worker becomes idle and exits. Restart the MCP connection to update the wrapper itself. Direct Node.js and installed-binary launches use their local installation. OBS continues running when a worker exits.
-
-Startup diagnostics store the original wrapper environment locally and can include credentials. See the [advanced configuration](docs/configuration.md) for storage, diagnostic settings and advanced options.
-
-## Command-line use
-
-```sh
-npx -y --prefer-online mcp-obs-studio-tools@latest --tool-manifest
-npx -y --prefer-online mcp-obs-studio-tools@latest --version
-```
-
-A single tool call accepts JSON on stdin:
-
-```sh
-echo '{"name":"GetVersion"}' | npx -y --prefer-online mcp-obs-studio-tools@latest --execute-tool obs_commands
-```
+Each new npx launch resolves the published `latest` version. Restart the MCP server through your client to load an update. OBS continues running independently.
 
 ## License
 
