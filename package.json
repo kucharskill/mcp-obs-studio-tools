@@ -1,6 +1,6 @@
 {
   "name": "mcp-obs-studio-tools",
-  "version": "0.1.6",
+  "version": "0.1.9",
   "description": "OBS Studio MCP server for recording, scenes and audio",
   "repository": {
     "type": "git",
