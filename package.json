@@ -56,10 +56,10 @@
     "@types/node": "^26.6.6",
     "@types/proper-lockfile": "^4.1.4",
     "@types/write-file-atomic": "^4.0.3",
-    "tar": "^7.5.23",
+    "tar": "^8.0.5",
     "typescript": "^7.0.2",
     "ws": "^8.22.2",
     "@modelcontextprotocol/client": "^2.4.0",
-    "cross-spawn": "^7.0.6"
+    "cross-spawn": "^8.0.0"
   }
 }
