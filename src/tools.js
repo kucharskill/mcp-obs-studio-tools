@@ -21,7 +21,7 @@ const definitions = {
 };
 
 export function listTools() {
-  return { tools: Object.entries(definitions).map(([name, value]) => ({ name, description: value.description, inputSchema: /** @type {import('@modelcontextprotocol/server').Tool['inputSchema']} */ (z.toJSONSchema(value.schema, { target: 'draft-7' })) })) };
+  return { tools: Object.entries(definitions).map(([name, value]) => ({ name, description: value.description, inputSchema: /** @type {import('@modelcontextprotocol/server').Tool['inputSchema']} */ (z.toJSONSchema(value.schema, { target: 'draft-7', io: 'input' })) })) };
 }
 
 /** @param {unknown} value @returns {import('@modelcontextprotocol/server').CallToolResult} */

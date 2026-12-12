@@ -139,6 +139,16 @@ test('real OBS client: handshake, recording, history, screenshot, errors, discon
       assert.equal((await client.callTool({ name: 'obs_auth', arguments: {} })).isError, undefined);
       const catalog = await client.callTool({ name: 'obs_commands', arguments: { name: 'StopRecord' } });
       assert.equal(JSON.parse(catalog.content[0].text).command.requestType, 'StopRecord');
+      for (const options of [{}, { haltOnFailure: false }]) {
+        const beforeSequence = requests.length;
+        const sequence = await client.callTool({ name: 'obs_execute', arguments: { requests: [{ requestType: 'StopRecord' }, { requestType: 'StartRecord' }], ...options } });
+        const continued = options.haltOnFailure === false;
+        assert.equal(sequence.isError, true);
+        assert.deepEqual(JSON.parse(sequence.content[0].text).results.map(result => [result.requestType, result.ok]), continued ? [['StopRecord', false], ['StartRecord', true]] : [['StopRecord', false]]);
+        assert.deepEqual(requests.slice(beforeSequence), continued ? ['GetVersion', 'StopRecord', 'StartRecord'] : ['GetVersion', 'StopRecord']);
+        assert.equal(active, continued);
+      }
+      await client.callTool({ name: 'obs_record_stop', arguments: {} });
       stall = true;
       const beforeCancel = protocolRequests;
       const controller = new AbortController();

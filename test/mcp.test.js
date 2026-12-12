@@ -10,6 +10,14 @@ import { listTools } from '../src/tools.js';
 import { serverInfo } from '../src/package.js';
 import { tempDir } from './temp.js';
 
+function assertExecuteInputSchema(listed) {
+  const schema = listed.tools.find(tool => tool.name === 'obs_execute').inputSchema;
+  assert.equal(schema.$schema, 'http://json-schema.org/draft-07/schema#');
+  assert.deepEqual(schema.required, ['requests']);
+  assert.deepEqual(schema.properties.haltOnFailure, { type: 'boolean', default: true });
+  assert.deepEqual(schema.properties.requests.items.required, ['requestType']);
+}
+
 for (const modern of [false, true]) test(`direct ${modern ? 'modern' : 'legacy'} MCP discovers and executes without children or cache files`, async () => {
   const cwd = await tempDir('direct-mcp-');
   const transport = new StdioClientTransport({ command: process.execPath, args: ['--import', pathToFileURL(resolve('test/fixtures/no-children.mjs')).href, resolve('src/index.js')], cwd, env: { ...process.env, OBS_ENV_FILE: join(cwd, 'absent.env'), OBS_WORKER_IDLE_MS: '20', OBS_DISCOVERY_CACHE_DIR: cwd }, stderr: 'pipe' });
@@ -20,6 +28,7 @@ for (const modern of [false, true]) test(`direct ${modern ? 'modern' : 'legacy'}
     assert.deepEqual(client.getServerCapabilities(), { tools: {} });
     const listed = await client.listTools();
     assert.equal(listed.tools.length, 11);
+    assertExecuteInputSchema(listed);
     assert.deepEqual(await client.listTools(), listed);
     if (!modern) await client.ping();
     const result = await client.callTool({ name: 'obs_commands', arguments: { name: 'StartRecord' } });
@@ -33,6 +42,7 @@ for (const modern of [false, true]) test(`direct ${modern ? 'modern' : 'legacy'}
 });
 
 test('discovery builds fresh tool results in the application process', () => {
+  assertExecuteInputSchema(listTools());
   const first = listTools(); first.tools.length = 0;
   assert.equal(listTools().tools.length, 11);
 });
