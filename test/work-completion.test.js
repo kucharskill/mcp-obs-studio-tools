@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { withObs } from '../src/obs.js';
+import { closeObsConnection } from '../src/connection.js';
 
 test('cancelled OBS operation waits for local application cleanup', async () => {
   const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
@@ -30,6 +31,7 @@ test('cancelled OBS operation waits for local application cleanup', async () => 
     assert.equal(settled, true);
   } finally {
     finish(); await rejected;
+    await closeObsConnection();
     for (const socket of server.clients) socket.terminate();
     await new Promise(resolve => server.close(resolve));
   }

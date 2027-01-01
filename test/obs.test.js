@@ -6,6 +6,7 @@ import { rm, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { executeTool } from '../src/tools.js';
+import { closeObsConnection } from '../src/connection.js';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { createHash } from 'node:crypto';
@@ -83,7 +84,7 @@ test('real OBS client: handshake, recording, history, screenshot, errors, discon
     const requestsBeforeAuth = requests.length;
     const authStatus = JSON.parse((await call('obs_auth')).content[0].text);
     assert.deepEqual(authStatus, baselineStatus);
-    assert.equal(openedConnections - connectionsBeforeAuth, 1);
+    assert.equal(openedConnections - connectionsBeforeAuth, 0);
     assert.equal(requests.slice(requestsBeforeAuth).filter(name => name === 'GetVersion').length, 1);
     assert.equal((await call('obs_record_start')).isError, undefined);
     assert.equal(JSON.parse((await call('obs_status')).content[0].text).recording.outputActive, true);
@@ -163,7 +164,8 @@ test('real OBS client: handshake, recording, history, screenshot, errors, discon
       assert.equal(protocolRequests, beforeCancel + 1);
     } finally { await client.close(); }
     await new Promise(resolve => setTimeout(resolve, 30));
-    assert.equal(connections, 0);
+    assert.equal(connections, 1);
+    await closeObsConnection();
     requireAuth = true;
     process.env.OBS_PASSWORD = 'test-password';
     assert.equal((await call('obs_auth')).isError, undefined);
@@ -191,8 +193,9 @@ test('real OBS client: handshake, recording, history, screenshot, errors, discon
     process.env.OBS_TIMEOUT_MS = '100';
     assert.equal((await call('obs_auth')).isError, true);
     await new Promise(resolve => setTimeout(resolve, 30));
-    assert.equal(connections, 0);
+    assert.equal(connections, 1);
   } finally {
+    await closeObsConnection();
     for (const socket of server.clients) socket.terminate();
     await new Promise(resolve => server.close(resolve));
     process.env = oldEnv;
